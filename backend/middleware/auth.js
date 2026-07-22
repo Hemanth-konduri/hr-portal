@@ -13,7 +13,7 @@ const authenticate = async (req, res, next) => {
 
     // Fetch fresh user from DB to check status
     const [rows] = await pool.query(
-      'SELECT id, role, status, password_reset_required FROM users WHERE id = ?',
+      'SELECT id, role, status, password_reset_required, is_demo FROM users WHERE id = ?',
       [decoded.id]
     );
 
@@ -43,4 +43,12 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { authenticate, authorize };
+// Block write operations for demo accounts
+const demoGuard = (req, res, next) => {
+  if (req.user?.is_demo && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    return res.status(403).json({ msg: 'Demo accounts cannot modify data.' });
+  }
+  next();
+};
+
+module.exports = { authenticate, authorize, demoGuard };

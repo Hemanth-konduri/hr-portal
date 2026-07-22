@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 const {
   createUser,
   getAllUsers,
@@ -11,6 +11,7 @@ const {
 
 // All routes require authentication
 router.use(authenticate);
+router.use(demoGuard);
 
 // Super Admin + Admin can create users (controller handles role restriction internally)
 router.post('/create', authorize('super_admin', 'admin'), createUser);

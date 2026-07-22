@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 const {
   applyLeave,
   getEmployeeLeaves,
@@ -12,6 +12,7 @@ const {
 } = require('../controllers/leaveController');
 
 router.use(authenticate);
+router.use(demoGuard);
 
 // ── Static paths first (must come before /:id routes) ────────
 router.get('/all',     authorize('super_admin', 'admin'), getAllLeaves);

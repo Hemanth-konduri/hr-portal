@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 const {
   checkIn, checkOut,
   getEmployeeAttendance, getMyAttendanceSummary,
@@ -8,6 +8,7 @@ const {
 } = require('../controllers/attendanceController');
 
 router.use(authenticate);
+router.use(demoGuard);
 
 // ── Employee ──────────────────────────────────────────────────
 router.post('/checkin',  authorize('employee', 'admin', 'super_admin'), checkIn);

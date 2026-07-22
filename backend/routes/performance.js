@@ -1,9 +1,10 @@
 const express = require('express');
 const router  = express.Router();
 const { pool } = require('../config/database');
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 
 router.use(authenticate);
+router.use(demoGuard);
 
 // ── GET /my  — employee's own reviews ─────────────────────────────────────
 router.get('/my', async (req, res) => {

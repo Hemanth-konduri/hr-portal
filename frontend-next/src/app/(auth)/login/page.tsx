@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Zap } from 'lucide-react'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -18,6 +18,13 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  const fillDemo = (role: 'admin' | 'employee') => {
+    setForm({
+      email: role === 'admin' ? 'demo.admin@hrportal.com' : 'demo.employee@hrportal.com',
+      password: role === 'admin' ? 'Admin@123' : 'Employee@123',
+    })
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -79,12 +86,29 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          First time setup?{' '}
-          <Link href="/setup" className="font-medium text-foreground hover:underline">
-            Create Super Admin
-          </Link>
-        </p>
+        <div className="mt-5 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-[11px] text-muted-foreground">Try a demo account</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs h-9" onClick={() => fillDemo('admin')}>
+              <Zap size={12} className="text-amber-500" /> Demo Admin
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs h-9" onClick={() => fillDemo('employee')}>
+              <Zap size={12} className="text-blue-500" /> Demo Employee
+            </Button>
+          </div>
+          <p className="text-[10px] text-center text-muted-foreground">Read-only access · no data can be modified</p>
+        </div>
+
+        {/* // <p className="mt-4 text-center text-xs text-muted-foreground">
+        //   First time setup?{' '}
+        //   <Link href="/setup" className="font-medium text-foreground hover:underline">
+        //     Create Super Admin
+        //   </Link>
+        // </p> */}
       </CardContent>
     </Card>
   )

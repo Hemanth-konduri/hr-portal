@@ -4,7 +4,7 @@ const multer  = require('multer');
 const fs      = require('fs');
 const path    = require('path');
 const { pool } = require('../config/database');
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -27,6 +27,7 @@ const upload = multer({
 });
 
 router.use(authenticate);
+router.use(demoGuard);
 
 // ── Detect which extra columns exist (cached after first call) ────────────
 let _cols = null;
