@@ -20,6 +20,7 @@ export interface User {
   profile_photo?: string
   address?: string
   password_reset_required: boolean
+  is_demo?: boolean
   created_at?: string
 }
 

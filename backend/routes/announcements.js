@@ -1,9 +1,10 @@
 const express = require('express');
 const router  = express.Router();
 const { pool } = require('../config/database');
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 
 router.use(authenticate);
+router.use(demoGuard);
 
 // ── Column detection (cached) ─────────────────────────────────────────────
 let annCols = null;

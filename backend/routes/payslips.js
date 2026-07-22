@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate, authorize, demoGuard } = require('../middleware/auth');
 const {
   setSalaryStructure, getSalaryStructure, getAllSalaryStructures,
   getPayrollStats, generatePayslip, getMyPayslips, getAllPayslips, deletePayslip,
@@ -23,6 +23,7 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 router.use(authenticate);
+router.use(demoGuard);
 
 // Static paths first
 router.get('/all',              authorize('super_admin', 'admin'), getAllPayslips);

@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import AppSidebar from '@/components/layout/AppSidebar'
 import AppHeader from '@/components/layout/AppHeader'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ShieldAlert } from 'lucide-react'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth()
@@ -35,8 +36,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <AppSidebar mobileOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex flex-1 flex-col overflow-hidden">
         <AppHeader onOpenSidebar={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          {children}
+        <main className="flex-1 overflow-y-auto">
+          {user.is_demo && (
+            <div className="flex items-center gap-2 bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs text-amber-800">
+              <ShieldAlert size={13} className="shrink-0" />
+              <span>You are logged in as a <strong>demo account</strong>. Viewing is allowed but all create, edit, and delete actions are disabled.</span>
+            </div>
+          )}
+          <div className="p-6 lg:p-8">
+            {children}
+          </div>
         </main>
       </div>
     </div>
