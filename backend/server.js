@@ -13,13 +13,21 @@ const allowedOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',').map((url) => url.trim()).filter(Boolean)
   : [];
 
+// Match exact origins OR Vercel preview URLs for the same project
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  if (allowedOrigins.length === 0) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  // Allow all Vercel preview deployments: hr-portal-project-git-*
+  if (/^https:\/\/hr-portal-project(-git-[a-z0-9-]+)?-hemanth-konduris-projects\.vercel\.app$/.test(origin)) return true;
+  if (/^https:\/\/hr-portal-project[a-z0-9-]*\.vercel\.app$/.test(origin)) return true;
+  return false;
+};
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-      callback(null, true)
-    } else {
-      callback(new Error('Not allowed by CORS'))
-    }
+    if (isAllowedOrigin(origin)) callback(null, true);
+    else callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
   optionsSuccessStatus: 204,
