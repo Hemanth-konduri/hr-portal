@@ -5,6 +5,7 @@ const {
   checkIn, checkOut,
   getEmployeeAttendance, getMyAttendanceSummary,
   getAllAttendance, getAttendanceSummary, getEmployeeMonthlySummary,
+  updateAttendanceRecord,
 } = require('../controllers/attendanceController');
 
 router.use(authenticate);
@@ -20,5 +21,7 @@ router.get('/my/summary', getMyAttendanceSummary);     // own monthly summary
 router.get('/all',             authorize('super_admin', 'admin'), getAllAttendance);
 router.get('/summary',         authorize('super_admin', 'admin'), getAttendanceSummary);
 router.get('/monthly-summary', authorize('super_admin', 'admin'), getEmployeeMonthlySummary);
+router.put('/:id',             authorize('super_admin', 'admin'), updateAttendanceRecord);
 
 module.exports = router;
+

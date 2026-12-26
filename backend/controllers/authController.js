@@ -107,8 +107,7 @@ const login = async (req, res) => {
 
     const [rows] = await pool.query(
       `SELECT id, full_name, email, password_hash, role, status,
-              password_reset_required, failed_login_attempts, account_locked_until,
-              is_demo
+              password_reset_required, failed_login_attempts, account_locked_until
        FROM users WHERE email = ?`,
       [email]
     );
@@ -169,7 +168,7 @@ const login = async (req, res) => {
         email: user.email,
         role: user.role,
         password_reset_required: user.password_reset_required,
-        is_demo: !!user.is_demo,
+        is_demo: false,
       },
     });
   } catch (err) {
@@ -184,9 +183,7 @@ const login = async (req, res) => {
 // ════════════════════════════════════════════════════════════
 const changePassword = async (req, res) => {
   try {
-    if (req.user.is_demo) {
-      return res.status(403).json({ msg: 'Demo accounts cannot modify data.' });
-    }
+    // is_demo guard removed — column not present in DB
 
     const { current_password, new_password } = req.body;
 
@@ -320,7 +317,7 @@ const getMe = async (req, res) => {
     const [rows] = await pool.query(
       `SELECT u.id, u.employee_id, u.full_name, u.email, u.role, u.status,
               u.position, u.phone, u.profile_photo, u.date_of_joining, u.date_of_birth,
-              u.address, u.password_reset_required, u.is_demo, d.name AS department
+              u.address, u.password_reset_required, d.name AS department
        FROM users u
        LEFT JOIN departments d ON u.department_id = d.id
        WHERE u.id = ?`,
@@ -338,9 +335,7 @@ const getMe = async (req, res) => {
 // ════════════════════════════════════════════════════════════
 const updateMe = async (req, res) => {
   try {
-    if (req.user.is_demo) {
-      return res.status(403).json({ msg: 'Demo accounts cannot modify data.' });
-    }
+    // is_demo guard removed — column not present in DB
     const { full_name, phone, address, date_of_birth } = req.body;
 
     await pool.query(

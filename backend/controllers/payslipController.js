@@ -1,5 +1,6 @@
 const { pool } = require('../config/database');
 const fs = require('fs');
+const { recalculatePayslipForUserMonth } = require('../utils/payroll');
 
 // Upsert Salary Structure
 const setSalaryStructure = async (req, res) => {
@@ -11,13 +12,18 @@ const setSalaryStructure = async (req, res) => {
         'UPDATE salary_structure SET basic = ?, hra = ?, allowances = ?, effective_from = ? WHERE user_id = ?',
         [basic, hra, allowances, effective_from, user_id]
       );
-      return res.json({ msg: 'Salary structure updated' });
+    } else {
+      await pool.query(
+        'INSERT INTO salary_structure (user_id, basic, hra, allowances, effective_from) VALUES (?, ?, ?, ?, ?)',
+        [user_id, basic, hra, allowances, effective_from]
+      );
     }
-    await pool.query(
-      'INSERT INTO salary_structure (user_id, basic, hra, allowances, effective_from) VALUES (?, ?, ?, ?, ?)',
-      [user_id, basic, hra, allowances, effective_from]
-    );
-    res.json({ msg: 'Salary structure created' });
+
+    // Auto recalculate current month payslip if exists
+    const now = new Date();
+    await recalculatePayslipForUserMonth(user_id, now.getMonth() + 1, now.getFullYear());
+
+    res.json({ msg: existing.length ? 'Salary structure updated' : 'Salary structure created' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ msg: 'Server error' });

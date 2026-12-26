@@ -11,11 +11,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import { StatCard } from '@/components/dashboard/StatCard'
 import { AttendanceTrendChart } from '@/components/dashboard/AttendanceTrendChart'
-import { Users, UserCheck, UserX, Clock, AlertTriangle, Search, Filter, Download, RefreshCw } from 'lucide-react'
+import { Users, UserCheck, UserX, Clock, AlertTriangle, Search, Filter, Download, RefreshCw, Pencil } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
 const STATUS_STYLES: Record<AttendanceStatus, string> = {
   present:  'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -68,6 +71,41 @@ export default function AdminAttendancePage() {
   const [monthly,  setMonthly]  = useState<MonthlySummaryRow[]>([])
   const [loading,  setLoading]  = useState(true)
   const [tab, setTab] = useState('records')
+
+  // Edit attendance dialog state
+  const [editDialog, setEditDialog] = useState(false)
+  const [editRecord, setEditRecord] = useState<AttendanceRecord | null>(null)
+  const [editStatus, setEditStatus] = useState<AttendanceStatus>('present')
+  const [editIsLate, setEditIsLate] = useState(false)
+  const [editNotes, setEditNotes] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  const openEditDialog = (record: AttendanceRecord) => {
+    setEditRecord(record)
+    setEditStatus(record.status)
+    setEditIsLate(record.is_late)
+    setEditNotes(record.notes || '')
+    setEditDialog(true)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editRecord) return
+    setSavingEdit(true)
+    try {
+      await api.put(`/attendance/${editRecord.id}`, {
+        status: editStatus,
+        is_late: editIsLate,
+        notes: editNotes,
+      })
+      toast.success('Attendance record updated! Payroll recalculated automatically.')
+      setEditDialog(false)
+      fetchAll()
+    } catch (err: any) {
+      toast.error(err.response?.data?.msg || 'Failed to update attendance record')
+    } finally {
+      setSavingEdit(false)
+    }
+  }
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
@@ -272,12 +310,13 @@ export default function AdminAttendancePage() {
                         <TableHead className="text-xs">Status</TableHead>
                         <TableHead className="text-xs">Late</TableHead>
                         <TableHead className="text-xs">Overtime</TableHead>
+                        <TableHead className="text-xs w-10">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filtered.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={8} className="py-16 text-center text-sm text-muted-foreground">
+                          <TableCell colSpan={9} className="py-16 text-center text-sm text-muted-foreground">
                             No attendance records found for the selected filters.
                           </TableCell>
                         </TableRow>
@@ -330,6 +369,12 @@ export default function AdminAttendancePage() {
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             {r.overtime_hours > 0 ? `${r.overtime_hours}h` : '—'}
+                          </TableCell>
+                          <TableCell>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => openEditDialog(r)}>
+                              <Pencil size={13} />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -421,6 +466,69 @@ export default function AdminAttendancePage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Attendance Record Dialog */}
+      <Dialog open={editDialog} onOpenChange={v => !v && setEditDialog(false)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base">Correct Attendance Record</DialogTitle>
+          </DialogHeader>
+          {editRecord && (
+            <div className="space-y-4">
+              <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1">
+                <p className="font-semibold text-foreground">{editRecord.full_name} <span className="font-mono text-muted-foreground">({editRecord.employee_id})</span></p>
+                <p className="text-muted-foreground">Date: {editRecord.date ? format(parseISO(editRecord.date), 'd MMMM yyyy') : '—'}</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Attendance Status</Label>
+                <Select value={editStatus} onValueChange={(v: AttendanceStatus) => setEditStatus(v)}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="present" className="text-xs">Present</SelectItem>
+                    <SelectItem value="half_day" className="text-xs">Half Day (Half LOP)</SelectItem>
+                    <SelectItem value="lop" className="text-xs">LOP (Full Day LOP)</SelectItem>
+                    <SelectItem value="absent" className="text-xs">Absent</SelectItem>
+                    <SelectItem value="holiday" className="text-xs">Holiday</SelectItem>
+                    <SelectItem value="weekend" className="text-xs">Weekend</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Late Status</Label>
+                <Select value={editIsLate ? 'true' : 'false'} onValueChange={v => setEditIsLate(v === 'true')}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="false" className="text-xs">On Time</SelectItem>
+                    <SelectItem value="true" className="text-xs">Late Arrival</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Notes / Correction Reason</Label>
+                <Input
+                  value={editNotes}
+                  onChange={e => setEditNotes(e.target.value)}
+                  placeholder="e.g. Corrected late check-in per approval"
+                  className="h-9 text-sm"
+                />
+              </div>
+
+              <p className="text-[11px] text-amber-600 font-medium">
+                Note: Updating attendance status will automatically recalculate payroll LOP deductions for this pay period.
+              </p>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditDialog(false)} disabled={savingEdit}>Cancel</Button>
+            <Button size="sm" onClick={handleSaveEdit} disabled={savingEdit}>
+              {savingEdit ? 'Saving...' : 'Save & Recalculate Payroll'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

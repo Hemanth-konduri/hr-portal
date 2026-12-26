@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+const { recalculatePayslipForUserMonth } = require('../utils/payroll');
 
 const applyLeave = async (req, res) => {
   try {
@@ -65,7 +66,7 @@ const updateLeaveStatus = async (req, res) => {
       return res.status(400).json({ msg: 'Invalid status' });
     }
 
-    const [leave] = await pool.query('SELECT user_id, leave_type, total_days FROM leave_requests WHERE id = ?', [leaveId]);
+    const [leave] = await pool.query('SELECT user_id, leave_type, total_days, from_date, to_date FROM leave_requests WHERE id = ?', [leaveId]);
     
     if (!leave.length) {
       return res.status(404).json({ msg: 'Leave request not found' });
@@ -84,6 +85,14 @@ const updateLeaveStatus = async (req, res) => {
       `UPDATE leave_requests SET status = ?, reviewed_by = ?, review_remark = ?, reviewed_at = NOW() WHERE id = ?`,
       [status, req.user.id, review_remark, leaveId]
     );
+
+    // Auto recalculate payroll for affected month(s)
+    if (leave[0].from_date) {
+      const fDate = new Date(leave[0].from_date);
+      const m = fDate.getMonth() + 1;
+      const y = fDate.getFullYear();
+      await recalculatePayslipForUserMonth(leave[0].user_id, m, y);
+    }
 
     res.json({ msg: `Leave request ${status}` });
   } catch (err) {

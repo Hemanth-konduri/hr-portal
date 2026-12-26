@@ -152,9 +152,12 @@ export function CheckInCard({ onRefresh }: Props) {
         check_in_lng:  loc.lng,
         notes:         loc.address,
       })
-      toast.success(res.data.isLate
-        ? 'Checked in — marked as Late. Half day LOP applied.'
-        : 'Checked in successfully! Have a great day 🎉'
+      toast.success(
+        res.data.isHalfDayLop
+          ? 'Checked in past 9:45 AM — marked as Half-Day LOP (Loss of Pay).'
+          : res.data.isLate
+          ? 'Checked in after 9:30 AM — marked as Late (within 15m grace period, no LOP).'
+          : 'Checked in successfully! Have a great day 🎉'
       )
       onRefresh()
     } catch (err: any) {

@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+const { recalculatePayslipForUserMonth } = require('../utils/payroll');
 
 const getLocalDateString = () => {
   const now = new Date();
@@ -30,8 +31,14 @@ const checkIn = async (req, res) => {
       checkInTime = now.toLocaleTimeString('en-US', { hour12: false });
     }
 
+    // Rules:
+    // Office start: 9:30 AM
+    // > 9:30 AM => is_late = true
+    // > 9:45 AM (more than 15 minutes after 9:30 AM) => status = 'half_day' (Half-Day LOP)
+    // <= 9:45 AM => status = 'present'
     const isLate = checkInTime > '09:30:00';
-    const status = isLate ? 'half_day' : 'present';
+    const isHalfDayLop = checkInTime > '09:45:00';
+    const status = isHalfDayLop ? 'half_day' : 'present';
 
     await pool.query(
       `INSERT INTO attendance (user_id, date, check_in_time, check_in_lat, check_in_lng, status, is_late, notes)
@@ -39,19 +46,23 @@ const checkIn = async (req, res) => {
       [userId, date, latitude, longitude, status, isLate, location_name || null]
     );
 
-    if (isLate) {
+    if (isHalfDayLop) {
       await pool.query(
         'UPDATE leave_balance SET lop_count = lop_count + 0.5 WHERE user_id = ?',
         [userId]
       );
     }
 
+    // Auto recalculate payroll for current month if payslip exists
+    const [dY, dM] = date.split('-');
+    await recalculatePayslipForUserMonth(userId, parseInt(dM, 10), parseInt(dY, 10));
+
     const [rows] = await pool.query(
       'SELECT * FROM attendance WHERE user_id = ? AND date = ?',
       [userId, date]
     );
 
-    res.json({ msg: 'Check-in successful', isLate, status, attendance: rows[0] });
+    res.json({ msg: 'Check-in successful', isLate, isHalfDayLop, status, attendance: rows[0] });
   } catch (err) {
     console.error(err);
     res.status(500).json({ msg: 'Server error' });
@@ -250,8 +261,79 @@ const getEmployeeMonthlySummary = async (req, res) => {
   }
 };
 
+// Admin: Update / Correct attendance record
+const updateAttendanceRecord = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, is_late, notes, check_in_time, check_out_time } = req.body;
+
+    const [existing] = await pool.query(
+      'SELECT id, user_id, date, status FROM attendance WHERE id = ?',
+      [id]
+    );
+    if (!existing.length) {
+      return res.status(404).json({ msg: 'Attendance record not found' });
+    }
+
+    const record = existing[0];
+    const updateFields = [];
+    const params = [];
+
+    if (status !== undefined) {
+      updateFields.push('status = ?');
+      params.push(status);
+    }
+    if (is_late !== undefined) {
+      updateFields.push('is_late = ?');
+      params.push(is_late ? 1 : 0);
+    }
+    if (notes !== undefined) {
+      updateFields.push('notes = ?');
+      params.push(notes);
+    }
+    if (check_in_time !== undefined) {
+      updateFields.push('check_in_time = ?');
+      params.push(check_in_time);
+    }
+    if (check_out_time !== undefined) {
+      updateFields.push('check_out_time = ?');
+      params.push(check_out_time);
+    }
+
+    if (updateFields.length > 0) {
+      params.push(id);
+      await pool.query(
+        `UPDATE attendance SET ${updateFields.join(', ')} WHERE id = ?`,
+        params
+      );
+    }
+
+    // Extract month and year from attendance record date (e.g. 2026-08-06 or Date object)
+    const dateStr = typeof record.date === 'string' ? record.date : record.date.toISOString().slice(0, 10);
+    const [y, m] = dateStr.split('-');
+    const month = parseInt(m, 10);
+    const year = parseInt(y, 10);
+
+    // Automatically recalculate payslip if payslip exists for this employee and period
+    const payrollResult = await recalculatePayslipForUserMonth(record.user_id, month, year);
+
+    const [updatedRows] = await pool.query('SELECT * FROM attendance WHERE id = ?', [id]);
+
+    res.json({
+      msg: 'Attendance record updated successfully',
+      attendance: updatedRows[0],
+      payroll_recalculated: payrollResult,
+    });
+  } catch (err) {
+    console.error('Error updating attendance record:', err);
+    res.status(500).json({ msg: 'Server error' });
+  }
+};
+
 module.exports = {
   checkIn, checkOut,
   getEmployeeAttendance, getMyAttendanceSummary,
   getAllAttendance, getAttendanceSummary, getEmployeeMonthlySummary,
+  updateAttendanceRecord,
 };
+

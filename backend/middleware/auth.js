@@ -13,7 +13,7 @@ const authenticate = async (req, res, next) => {
 
     // Fetch fresh user from DB to check status
     const [rows] = await pool.query(
-      'SELECT id, role, status, password_reset_required, is_demo FROM users WHERE id = ?',
+      'SELECT id, role, status, password_reset_required FROM users WHERE id = ?',
       [decoded.id]
     );
 
